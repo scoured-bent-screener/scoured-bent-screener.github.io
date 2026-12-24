@@ -1629,7 +1629,7 @@ let R3 = null;
 const LIN = c => new THREE.Color(c).convertSRGBToLinear();
 const SITE = { half: 150, wc: 19, bankTop: 4.0, wl: 2.0, span: 22, abut: 44, deckTop: 0, bottom: -14,
   pit: { x0: -9.0, x1: 9.0, z0: 0.0, z1: 12.0 } };
-SITE.zc = x => 9 * Math.sin(x / 55) * Math.min(1, Math.max(0, (Math.abs(x) - 14) / 40));   // gentle meander away from the bridge
+SITE.zc = x => (x > 0 ? 16 * Math.sin(x / 60) : -11 * Math.sin(-x / 42)) * Math.min(1, Math.max(0, (Math.abs(x) - 14) / 34));   // river bends away on both sides of the crossing
 function hash2(x, z) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
 function vnoise(x, z) { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi;
   const u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
@@ -1661,6 +1661,18 @@ function textSprite(txt, w = 7, onTop = true) {
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, 57);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: !onTop, depthWrite: false, fog: false })); s.scale.set(w * W / 512, w * 112 / 512, 1); s.renderOrder = 10; return s; }
+
+function mergeGeos(geos) { // concatenate non-indexed geometries (positions and normals) into one
+  const ps = [], ns = [];
+  geos.forEach(g0 => { const g = g0.index ? g0.toNonIndexed() : g0; ps.push(...g.attributes.position.array); ns.push(...g.attributes.normal.array); });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3)); return g; }
+function plainSprite(txt, h = 0.7, col = '#1c1d18', bg = 'rgba(255,253,247,.92)') { // small drawing-style label
+  const c = document.createElement('canvas'); const g0 = c.getContext('2d'); g0.font = '600 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+  const W = Math.ceil(g0.measureText(txt).width + 28); c.width = W; c.height = 60; const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, W, 60); g.font = '600 40px "Barlow Condensed", "Arial Narrow", Arial, sans-serif'; g.fillStyle = col; g.textBaseline = 'middle'; g.fillText(txt, 14, 31);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, fog: false })); s.scale.set(h * W / 60, h, 1); s.renderOrder = 11; return s; }
+function signTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
 
 function init3d() {
   if (!window.THREE) { $('note3d').textContent = 'The 3D library could not be loaded in this browser.'; return; }
@@ -1694,7 +1706,7 @@ function init3d() {
     conc: canvasTex(256, speckle('#b9b5ad', ['#8f8b84', '#d2cec6', '#a29d93', '#7c776f'], 1400, 3.5, 0.3), [3, 3]),
     asph: canvasTex(256, speckle('#3b3d40', ['#2a2b2d', '#55575a', '#1f2022'], 2500, 1.6, 0.5), [4, 40]),
     detail: canvasTex(256, speckle('#9a9a9a', ['#5c5c5c', '#d0d0d0', '#7a7a7a'], 2600, 2.2, 0.45), [70, 70]),
-    strata: canvasTex(256, speckle('#a0a0a0', ['#6e6e6e', '#c9c9c9', '#888'], 1800, 2.0, 0.5), [6, 3]) };
+    strata: canvasTex(256, (g, s) => { g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, s, s); g.strokeStyle = 'rgba(40,40,40,.55)'; g.lineWidth = 3; for (let k = -s; k < 2 * s; k += 32) { g.beginPath(); g.moveTo(k, s); g.lineTo(k + s, 0); g.stroke(); } g.fillStyle = 'rgba(40,40,40,.35)'; for (let i = 0; i < 260; i++) { g.beginPath(); g.arc(Math.random() * s, Math.random() * s, 1.6, 0, 7); g.fill(); } }, [5, 3]) };   // section hatching
   const M = {
     conc: new THREE.MeshStandardMaterial({ map: T.conc, roughness: 0.88, metalness: 0.0 }),
     concWet: new THREE.MeshStandardMaterial({ map: T.conc, color: LIN('#a49f93'), roughness: 0.7 }),
@@ -1703,6 +1715,11 @@ function init3d() {
     strata: new THREE.MeshStandardMaterial({ vertexColors: true, map: T.strata, roughness: 1.0, side: THREE.DoubleSide, emissive: LIN('#2a2218'), emissiveIntensity: 0.6 }),
     white: new THREE.MeshStandardMaterial({ color: LIN('#efefe8'), roughness: 0.6 }),
     yellow: new THREE.MeshStandardMaterial({ color: LIN('#e2b23a'), roughness: 0.6 }),
+    weather: new THREE.MeshStandardMaterial({ color: LIN('#7b4a2c'), roughness: 0.75, metalness: 0.35 }),   // weathering-steel girders
+    rail: new THREE.MeshStandardMaterial({ color: LIN('#b8bec4'), roughness: 0.35, metalness: 0.75 }),
+    wood: new THREE.MeshStandardMaterial({ color: LIN('#6b5139'), roughness: 1 }),
+    barn: new THREE.MeshStandardMaterial({ color: LIN('#8e2a1e'), roughness: 0.9 }),
+    roof: new THREE.MeshStandardMaterial({ color: LIN('#5e6266'), roughness: 0.6, metalness: 0.4 }),
     steel: new THREE.MeshStandardMaterial({ color: LIN('#9aa1a8'), roughness: 0.45, metalness: 0.6 }) };
   const P = SITE.pit;
   const site = new THREE.Group(), def = new THREE.Group(), dyn = new THREE.Group(); scene.add(site, def, dyn);
@@ -1748,18 +1765,29 @@ function buildBridge(G3) { // deck, abutments, embankments and neighbouring bent
   while (site.children.length) { const o = site.children.pop(); o.geometry && o.geometry.dispose(); }
   R3.deck = [];
   const ytop = G3.ytop + (G3.capbeam ? 1.2 : 0); SITE.deckTop = ytop + 2.0;
-  // bridge deck: box girder with barriers and markings, 4 spans; deformable near the main bent
-  const sh = new THREE.Shape(); const hw = 6.6, bw = 4.2, dd = 2.0;
-  sh.moveTo(-hw, dd); sh.lineTo(hw, dd); sh.lineTo(hw, dd - 0.25); sh.lineTo(bw + 0.4, dd - 0.45); sh.lineTo(bw, 0); sh.lineTo(-bw, 0); sh.lineTo(-bw - 0.4, dd - 0.45); sh.lineTo(-hw, dd - 0.25); sh.closePath();
+  // bridge deck: concrete slab on four weathering-steel plate girders, steel railings on a curb, 4 spans; deformable near the main bent
+  const hw = 6.6, dd = 2.0, ts = 0.25;
   const L = 2 * SITE.abut;
   const add = (geo, mat, y, z0 = -SITE.abut) => { const m = new THREE.Mesh(geo, mat); m.position.set(0, y, z0); m.castShadow = m.receiveShadow = true; site.add(m);
     R3.deck.push({ m, base: geo.attributes.position.array.slice() }); return m; };
-  add(new THREE.ExtrudeGeometry(sh, { depth: L, steps: 88, bevelEnabled: false }), M.conc, ytop);
+  add(new THREE.BoxGeometry(2 * hw, ts, L, 1, 1, 88).translate(0, dd - ts / 2, L / 2), M.conc, ytop);
+  const ish = new THREE.Shape(); const bf = 0.55, tf = 0.06, tw = 0.035, hg = dd - ts - 0.15;
+  ish.moveTo(-bf / 2, 0); ish.lineTo(bf / 2, 0); ish.lineTo(bf / 2, tf); ish.lineTo(tw / 2, tf); ish.lineTo(tw / 2, hg - tf); ish.lineTo(bf / 2, hg - tf); ish.lineTo(bf / 2, hg);
+  ish.lineTo(-bf / 2, hg); ish.lineTo(-bf / 2, hg - tf); ish.lineTo(-tw / 2, hg - tf); ish.lineTo(-tw / 2, tf); ish.lineTo(-bf / 2, tf); ish.closePath();
+  for (const gx of [-4.65, -1.55, 1.55, 4.65]) { const gg = new THREE.ExtrudeGeometry(ish, { depth: L, steps: 88, bevelEnabled: false }); gg.translate(gx, 0.15, 0); add(gg, M.weather, ytop); }
+  for (let q = 0; q <= L; q += 7.5) { const xb = new THREE.BoxGeometry(9.3, 0.08, 0.08); xb.translate(0, 0.15 + hg * 0.5, q); add(xb, M.weather, ytop); }   // cross-frames
   for (const s of [-1, 1]) {
-    add(new THREE.BoxGeometry(0.45, 0.95, L, 1, 1, 88).translate(s * (hw - 0.22), 0.475, L / 2), M.conc, ytop + dd);
+    add(new THREE.BoxGeometry(0.5, 0.3, L, 1, 1, 88).translate(s * (hw - 0.25), 0.15, L / 2), M.conc, ytop + dd);
+    const posts = []; for (let q = 0.5; q < L; q += 2.0) { const pb = new THREE.BoxGeometry(0.12, 0.85, 0.12); pb.translate(s * (hw - 0.25), 0.72, q); posts.push(pb); }
+    add(mergeGeos(posts), M.rail, ytop + dd);
+    for (const yr of [0.72, 1.12]) add(new THREE.CylinderGeometry(0.06, 0.06, L, 10, 88).rotateX(Math.PI / 2).translate(s * (hw - 0.25), yr, L / 2), M.rail, ytop + dd);
     add(new THREE.BoxGeometry(0.15, 0.02, L, 1, 1, 88).translate(s * (hw - 0.9), 0.01, L / 2), M.white, ytop + dd + 0.01);
     add(new THREE.BoxGeometry(0.12, 0.02, L, 1, 1, 88).translate(s * 0.13, 0.01, L / 2), M.yellow, ytop + dd + 0.01); }
   add(new THREE.BoxGeometry(2 * hw - 1.0, 0.03, L, 1, 1, 88).translate(0, 0.0, L / 2), M.asph, ytop + dd);
+  // cars on the deck, away from the deformed span
+  [[-2.0, -33, '#2f5fa8'], [2.0, 31, '#d6d3cc'], [-2.0, 38, '#a8322a']].forEach(([cx, cz, cc]) => { const car = new THREE.Group(); const mt = new THREE.MeshStandardMaterial({ color: LIN(cc), roughness: 0.35, metalness: 0.5 });
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 4.4), mt); b1.position.y = 0.55; const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.3), new THREE.MeshStandardMaterial({ color: LIN('#1d2a33'), roughness: 0.2, metalness: 0.6 })); b2.position.set(0, 1.15, -0.2);
+    car.add(b1, b2); car.children.forEach(m => m.castShadow = true); car.position.set(cx, ytop + dd + 0.03, cz); site.add(car); });
   // neighbouring bents (undeformed), same type as the main bent
   const colx = G3.colx || [0], capw = G3.cap || G3.Bf || G3.Dc + 1.2;
   for (const z of [-SITE.span, SITE.span]) {
@@ -1811,6 +1839,37 @@ function buildScenery() { // vegetation and site dressing that never changes
     const y = groundY(x, z, 0), h = 9 + 8 * rnd(), r = 1.8 + 1.2 * rnd(); const cc = conif[k % 3];
     for (let q = 0; q < 3; q++) { const hh = h * (0.55 - 0.12 * q), rr = r * (1 - 0.25 * q); o.position.set(x, y + 1.5 + q * h * 0.22 + hh / 2, z); o.scale.set(rr, hh, rr); o.rotation.set(0, rnd() * 3, 0); o.updateMatrix(); cone.setMatrixAt(ik, o.matrix); cone.setColorAt(ik, cc); ik++; } }
   cone.castShadow = true;
+  // utility poles with sagging wires along the east side of the road
+  const poleZ = [-118, -94, -70, -50, 50, 70, 94, 118], px = 13.5, poles = [];
+  poleZ.forEach(z => { const y = groundY(px, z, 0); const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 10, 8), R3.M.wood); p.position.set(px, y + 5, z); p.castShadow = true; site.add(p);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 0.14), R3.M.wood); arm.position.set(px, y + 9.4, z); site.add(arm); poles.push([z, y + 9.5]); });
+  const wireM = new THREE.LineBasicMaterial({ color: 0x2a2a2a });
+  for (let i = 0; i < poles.length - 1; i++) { const [z0, y0] = poles[i], [z1, y1] = poles[i + 1]; if (z0 < 0 && z1 > 0) continue;
+    for (const dx of [-1.0, 1.0]) { const pts = []; for (let k = 0; k <= 16; k++) { const t = k / 16; pts.push(new THREE.Vector3(px + dx, y0 + (y1 - y0) * t - 0.9 * 4 * t * (1 - t), z0 + (z1 - z0) * t)); }
+      site.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), wireM)); } }
+  // ranch fence (wood posts, three wires) along the floodplain on both sides
+  const fposts = [];
+  for (const side of [-1, 1]) for (let x = -140; x <= 140; x += 4) { const z = SITE.zc(x) + side * 44; if (inCorridor(x, z, 1) || Math.abs(z) > SITE.half - 4) continue;
+    const y = groundY(x, z, 0); const pb = new THREE.CylinderGeometry(0.07, 0.08, 1.4, 6); pb.translate(x, y + 0.7, z); fposts.push(pb); }
+  if (fposts.length) { const fm = new THREE.Mesh(mergeGeos(fposts), R3.M.wood); fm.castShadow = true; site.add(fm); }
+  for (const side of [-1, 1]) for (const hy of [0.45, 0.85, 1.25]) { let seg = [];
+    const flush = () => { if (seg.length > 1) site.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(seg), new THREE.LineBasicMaterial({ color: 0x5a5a52 }))); seg = []; };
+    for (let x = -140; x <= 140; x += 4) { const z = SITE.zc(x) + side * 44; if (inCorridor(x, z, 1) || Math.abs(z) > SITE.half - 4) { flush(); continue; } seg.push(new THREE.Vector3(x, groundY(x, z, 0) + hy, z)); } flush(); }
+  // red barn and silo on the floodplain
+  { const bx = -82, bz = -72, by = groundY(bx, bz, 0); const barn = new THREE.Mesh(new THREE.BoxGeometry(14, 6, 9), R3.M.barn); barn.position.set(bx, by + 3, bz); barn.castShadow = true; site.add(barn);
+    const rs = new THREE.Shape(); rs.moveTo(-5, 0); rs.lineTo(5, 0); rs.lineTo(0, 3.6); rs.closePath(); const rg = new THREE.ExtrudeGeometry(rs, { depth: 15, bevelEnabled: false }); rg.translate(0, 0, -7.5); rg.rotateY(Math.PI / 2);
+    const roof = new THREE.Mesh(rg, R3.M.roof); roof.position.set(bx, by + 6, bz); roof.castShadow = true; site.add(roof);
+    const silo = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 13, 20), R3.M.white); silo.position.set(bx + 10, by + 6.5, bz - 1); silo.castShadow = true; site.add(silo);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(2.4, 20, 10, 0, 6.29, 0, 1.57), R3.M.roof); dome.position.set(bx + 10, by + 13, bz - 1); site.add(dome); }
+  // road signs at the approaches: speed limit and a yellow warning diamond
+  const spd = signTex(256, 320, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.strokeStyle = '#111'; g.lineWidth = 10; g.strokeRect(12, 12, w - 24, h - 24); g.fillStyle = '#111'; g.textAlign = 'center';
+    g.font = '700 48px "Barlow Condensed", Arial, sans-serif'; g.fillText('SPEED', w / 2, 78); g.fillText('LIMIT', w / 2, 128); g.font = '700 130px "Barlow Condensed", Arial, sans-serif'; g.fillText('55', w / 2, 270); });
+  const ice = signTex(320, 320, (g, w, h) => { g.translate(w / 2, h / 2); g.rotate(Math.PI / 4); g.fillStyle = '#f2c200'; g.fillRect(-105, -105, 210, 210); g.strokeStyle = '#111'; g.lineWidth = 8; g.strokeRect(-97, -97, 194, 194); g.rotate(-Math.PI / 4);
+    g.fillStyle = '#111'; g.textAlign = 'center'; g.font = '700 40px "Barlow Condensed", Arial, sans-serif'; g.fillText('BRIDGE', 0, -34); g.fillText('ICES BEFORE', 0, 10); g.fillText('ROAD', 0, 54); });
+  const sign = (tex, w, h, x, z, ry) => { const y = groundY(x, z, 0) + (SITE.deckTop - groundY(x, z, 0)) * 0 ; const grp = new THREE.Group();
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, side: THREE.DoubleSide })); pl.position.y = 2.2 + h / 2;
+    const po = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.2 + h * 0.6, 0.1), R3.M.steel); po.position.y = (2.2 + h * 0.6) / 2; grp.add(pl, po); grp.position.set(x, y, z); grp.rotation.y = ry; site.add(grp); return grp; };
+  R3.signs = [sign(spd, 1.0, 1.25, 7.6, 62, 0), sign(ice, 1.4, 1.4, -7.6, -60, Math.PI)];
   trunk.castShadow = crown.castShadow = true; site.add(trunk, crown, cone);
   const nR = 900, reed = new THREE.InstancedMesh(new THREE.ConeGeometry(0.05, 1.5, 4), new THREE.MeshStandardMaterial({ color: LIN('#a59a5c'), roughness: 1 }), nR);
   for (let i = 0; i < nR; i++) { const x = (rnd() - 0.5) * 2 * (SITE.half - 5); const side = rnd() < 0.5 ? -1 : 1; const d = 24.5 + rnd() * 3.5; const z = SITE.zc(x) + side * d;
@@ -1874,6 +1933,18 @@ function updateSite(La, soil) { // terrain heights and colours, cutaway walls an
     const mt = op ? wmat.clone() : wmat; if (op) mt.opacity = op; const m = new THREE.Mesh(geo, mt); m.renderOrder = 4; g.add(m);
     const e = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(([x, z]) => new THREE.Vector3(x, SITE.wl + 0.02, z))), new THREE.LineBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.8 })); g.add(e); };
   wface(line(P.x0, P.z0, P.x1, P.z0)); wface(line(P.x0, P.z0, P.x0, P.z1)); wface(line(P.x1, P.z0, P.x1, P.z1)); wface(line(P.x0, P.z1, P.x1, P.z1), 0.06);
+  // drawing-style section: inked edges of the cut, a survey staff with depth marks, water level and soil label
+  const ink = new THREE.LineBasicMaterial({ color: 0x1c1d18 }); const E = [];
+  for (const [x, z] of [[P.x0, P.z0], [P.x1, P.z0], [P.x0, P.z1], [P.x1, P.z1]]) E.push(new THREE.Vector3(x, groundY(x, z, La), z), new THREE.Vector3(x, yb, z));
+  for (const [a, b] of [[[P.x0, P.z0], [P.x1, P.z0]], [[P.x1, P.z0], [P.x1, P.z1]], [[P.x1, P.z1], [P.x0, P.z1]], [[P.x0, P.z1], [P.x0, P.z0]]]) { E.push(new THREE.Vector3(a[0], yb, a[1]), new THREE.Vector3(b[0], yb, b[1])); }
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(E), ink));
+  const sx = P.x0 + 0.5, sz = P.z1 - 0.5, red = new THREE.MeshBasicMaterial({ color: 0xc8202a, fog: false }), wht = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+  for (let y = SITE.wl; y > yb; y -= 1) { const seg = new THREE.Mesh(new THREE.BoxGeometry(0.28, Math.min(1, y - yb), 0.05), (Math.round(y) % 2) ? red : wht); seg.position.set(sx, y - Math.min(1, y - yb) / 2, sz); g.add(seg); }
+  for (let y = 0; y >= yb + 1; y -= 2) { const lab = plainSprite(y === 0 ? '0 m' : `${y} m`, 0.62); lab.position.set(sx + 1.05, y, sz); g.add(lab);
+    const tk = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(sx - 0.14, y, sz), new THREE.Vector3(sx + 0.45, y, sz)]), ink); g.add(tk); }
+  const wl = plainSprite('▽ water level', 0.62, '#1f4f78'); wl.position.set(sx + 2.1, SITE.wl + 0.45, sz); g.add(wl);
+  const soilName = { sand: 'Sand', clay: 'Soft clay', liq: 'Loose saturated sand over dense sand' }[soil] || 'Soil';
+  const sl = plainSprite(soilName, 0.66); sl.position.set(P.x1 - 2.6, Math.max(yb + 2.5, -La - 6), P.z0 + 0.3); g.add(sl);
 }
 
 const BT_NAME = { SCPG: 'single column on a pile group', PEB: 'pile-extension bent', MCPC: 'multi-column bent on pile caps', MCSF: 'multi-column bent on spread footings' };
