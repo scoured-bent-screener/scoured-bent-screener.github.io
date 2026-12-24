@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: "If you use this tool or its data, please cite it as below. The accompanying journal paper will be added here when it is published."
+title: "Scoured Bent Screener"
+type: software
+license: MIT
+authors:
+  - name: "The Scoured Bent Screener authors"
+url: "https://scoured-bent-screener.github.io/"
