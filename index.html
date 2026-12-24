@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Scoured Bent Screener</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Seismic screening of scour-critical pile-supported bridge bents: damage-migration depth, damage probabilities, 3D view and the US inventory.">
 
 <style>
@@ -1676,43 +1675,110 @@ function plainSprite(txt, h = 0.7, col = '#1c1d18', bg = 'rgba(255,253,247,.92)'
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, fog: false })); s.scale.set(h * W / 60, h, 1); s.renderOrder = 11; return s; }
 function signTex(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
 
-function makeVehicle(kind, color) { // simple but recognisable US vehicles: sedan, pickup, semi-trailer truck (length along z)
-  const g = new THREE.Group(), paint = new THREE.MeshStandardMaterial({ color: LIN(color), roughness: 0.28, metalness: 0.65 });
-  const glass = new THREE.MeshStandardMaterial({ color: LIN('#1b2730'), roughness: 0.08, metalness: 0.9 }), tyre = new THREE.MeshStandardMaterial({ color: LIN('#1a1a1a'), roughness: 0.9 });
-  const rim = new THREE.MeshStandardMaterial({ color: LIN('#b9bec3'), roughness: 0.3, metalness: 0.9 }), head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0.6 });
-  const tail = new THREE.MeshStandardMaterial({ color: LIN('#c0141c'), emissive: LIN('#7a0a10'), emissiveIntensity: 0.6 }), dark = new THREE.MeshStandardMaterial({ color: LIN('#2a2c2e'), roughness: 0.8 });
-  const side = (pts, width, mat, x0 = 0) => { const sh = new THREE.Shape(); sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => sh.lineTo(p[0], p[1])); sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, { depth: width, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 2, steps: 1 }); geo.translate(0, 0, -width / 2); geo.rotateY(Math.PI / 2); geo.translate(x0, 0, 0);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = true; g.add(m); return m; };
-  const wheel = (z, x, r = 0.34, w = 0.24) => { const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 18), tyre); t.rotation.z = Math.PI / 2; t.position.set(x, r, z); t.castShadow = true; g.add(t);
-    const h = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.6, r * 0.6, w + 0.02, 14), rim); h.rotation.z = Math.PI / 2; h.position.set(x, r, z); g.add(h); };
-  const box = (sx, sy, sz, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
-  if (kind === 'sedan') { // profile in (z, y), front at +z
-    side([[-2.35, 0.32], [2.35, 0.32], [2.4, 0.62], [2.25, 0.78], [1.1, 0.86], [-1.9, 0.86], [-2.35, 0.74]], 1.78, paint);
-    side([[1.05, 0.84], [0.35, 1.36], [-1.05, 1.36], [-1.75, 0.86]], 1.62, glass);
-    box(1.5, 0.05, 1.3, 0, 1.39, -0.35, paint);
-    [[1.45, 0.82], [-1.45, 0.82]].forEach(([zz]) => { wheel(zz, 0.8); wheel(zz, -0.8); });
-    box(0.35, 0.1, 0.05, 0.6, 0.66, 2.41, head); box(0.35, 0.1, 0.05, -0.6, 0.66, 2.41, head); box(0.38, 0.1, 0.05, 0.62, 0.7, -2.37, tail); box(0.38, 0.1, 0.05, -0.62, 0.7, -2.37, tail);
+function makeVehicle(kind, color) { // US vehicles: sedan, crew-cab pickup, conventional tractor with 53 ft van trailer (length along z, front at +z)
+  const g = new THREE.Group();
+  const std = (c, r, m, o = {}) => new THREE.MeshStandardMaterial(Object.assign({ color: LIN(c), roughness: r, metalness: m }, o));
+  const paint = std(color, 0.32, 0.45), glass = std('#3d5262', 0.06, 0.85), tyre = std('#161616', 0.92, 0), rim = std('#c4c9ce', 0.25, 0.9);
+  const chrome = std('#d9dde0', 0.15, 1.0), dark = std('#26282a', 0.75, 0.1), plastic = std('#3a3c3e', 0.6, 0.05), plate = std('#f2f0e8', 0.5, 0);
+  const head = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff2d0, emissiveIntensity: 0.7, roughness: 0.2 });
+  const tail = std('#b3121a', 0.3, 0.1, { emissive: LIN('#6a0a0e'), emissiveIntensity: 0.7 }), amber = std('#f29a1f', 0.3, 0.1, { emissive: LIN('#7a4000'), emissiveIntensity: 0.5 });
+  const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
+  const box = (sx, sy, sz, x, y, z, mat) => add(new THREE.BoxGeometry(sx, sy, sz), mat, x, y, z);
+  const cylZ = (r, len, x, y, z, mat, seg = 16) => add(new THREE.CylinderGeometry(r, r, len, seg).rotateX(Math.PI / 2), mat, x, y, z);
+  // side profile in the (z, y) plane, extruded across x
+  const prof = (draw, width, mat, bevel = 0.05, x0 = 0) => { const sh = new THREE.Shape(); draw(sh);
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: width, curveSegments: 10, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, steps: 1 });
+    geo.translate(0, 0, -width / 2); geo.rotateY(-Math.PI / 2); geo.translate(x0, 0, 0); return add(geo, mat); };
+  const poly = pts => sh => { sh.moveTo(pts[0][0], pts[0][1]); pts.slice(1).forEach(p => sh.lineTo(p[0], p[1])); sh.closePath(); };
+  // flat pane on a sloped face from (z1,y1) to (z2,y2), pushed out along the outward normal by off
+  const pane = (z1, y1, z2, y2, w, off, mat = glass) => { const dz = z2 - z1, dy = y2 - y1, L = Math.hypot(dz, dy), s = dz * dy < 0 ? 1 : -1;
+    const nz = dy / L * s, ny = -dz / L * s, m = box(w, L, 0.02, 0, (y1 + y2) / 2 + ny * off, (z1 + z2) / 2 + nz * off, mat); m.rotation.x = Math.atan2(dz, dy); m.castShadow = false; return m; };
+  const wheel = (z, x, r, w, dual = false) => { const s = Math.sign(x) || 1;
+    for (const k of dual ? [0, 1] : [0]) { const xx = x - s * k * (w + 0.04);
+      const t = add(new THREE.CylinderGeometry(r, r, w, 28).rotateZ(Math.PI / 2), tyre, xx, r, z);
+      const tor = add(new THREE.TorusGeometry(r - w * 0.18, w * 0.2, 8, 28).rotateY(Math.PI / 2), tyre, xx, r, z);
+      if (k === 0) { add(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.03, 24).rotateZ(Math.PI / 2), rim, xx, r, z);
+        add(new THREE.CylinderGeometry(r * 0.2, r * 0.2, w + 0.06, 12).rotateZ(Math.PI / 2), plastic, xx, r, z);
+        for (let a = 0; a < 5; a++) { const sp = box(0.012, r * 0.42, 0.07, xx + s * (w / 2 + 0.018), r, z, plastic); sp.rotation.x = a * 2 * Math.PI / 5; sp.position.y = r; sp.castShadow = false; } } } };
+  const arch = (sh, zc, yb, r) => { sh.lineTo(zc - r, yb); sh.absarc(zc, yb, r, Math.PI, 0, true); };
+  if (kind === 'sedan') {
+    const hw = 0.86, zf = 1.42, zr = -1.42, rw = 0.34;
+    prof(sh => { sh.moveTo(-2.32, 0.30); arch(sh, zr, 0.30, 0.42); arch(sh, zf, 0.30, 0.42); sh.lineTo(2.30, 0.30);
+      sh.quadraticCurveTo(2.44, 0.34, 2.44, 0.55); sh.quadraticCurveTo(2.42, 0.74, 2.20, 0.80); sh.quadraticCurveTo(1.6, 0.90, 0.95, 0.92);
+      sh.lineTo(-1.80, 0.95); sh.quadraticCurveTo(-2.30, 0.96, -2.36, 0.78); sh.lineTo(-2.40, 0.45); sh.quadraticCurveTo(-2.40, 0.30, -2.32, 0.30); }, 2 * hw - 0.1, paint, 0.05);
+    const up = [[1.0, 0.90], [0.30, 1.36], [-0.80, 1.38], [-1.72, 0.92]];
+    prof(poly(up), 1.42, paint, 0.035);
+    prof(poly([[0.84, 0.98], [0.26, 1.31], [-0.20, 1.32], [-0.20, 0.98]]), 1.52, glass, 0);
+    prof(poly([[-0.30, 0.98], [-0.30, 1.32], [-0.78, 1.33], [-1.50, 0.98]]), 1.52, glass, 0);
+    pane(0.97, 0.94, 0.33, 1.34, 1.30, 0.04); pane(-0.83, 1.36, -1.69, 0.95, 1.30, 0.04);
+    for (const s of [-1, 1]) { wheel(zf, s * (hw - 0.1), rw, 0.22); wheel(zr, s * (hw - 0.1), rw, 0.22);
+      box(0.10, 0.08, 0.16, s * 0.86, 1.0, 0.78, paint);                          // mirror
+      box(0.012, 0.42, 0.012, s * (hw + 0.005), 0.66, -0.24, dark).castShadow = false;   // door seam
+      box(0.30, 0.09, 0.05, s * 0.58, 0.68, 2.42, head); box(0.36, 0.10, 0.05, s * 0.58, 0.76, -2.37, tail); }
+    box(0.80, 0.14, 0.04, 0, 0.58, 2.45, dark); box(1.70, 0.12, 0.10, 0, 0.36, 2.40, plastic); box(1.70, 0.12, 0.10, 0, 0.38, -2.38, plastic);
+    box(0.32, 0.16, 0.02, 0, 0.54, -2.43, plate); box(0.32, 0.16, 0.02, 0, 0.42, 2.47, plate);
   } else if (kind === 'pickup') {
-    side([[-2.75, 0.4], [2.75, 0.4], [2.8, 0.9], [2.6, 1.08], [1.3, 1.12], [1.25, 1.12], [-2.75, 1.12]], 1.95, paint);
-    side([[1.25, 1.1], [0.75, 1.75], [-0.6, 1.75], [-0.75, 1.1]], 1.85, glass);
-    box(1.4, 0.06, 1.3, 0, 1.78, 0.05, paint);
-    box(1.95, 0.08, 1.9, 0, 1.12, -1.75, dark);   // bed floor and walls
-    [[-2.75 + 0.06, 1.95], [-0.78, 1.95]].forEach(([zz]) => box(1.95, 0.45, 0.1, 0, 1.33, zz, paint));
-    box(0.1, 0.45, 1.95, 0.95, 1.33, -1.75, paint); box(0.1, 0.45, 1.95, -0.95, 1.33, -1.75, paint);
-    [[1.75], [-1.85]].forEach(([zz]) => { wheel(zz, 0.88, 0.42, 0.3); wheel(zz, -0.88, 0.42, 0.3); });
-    box(1.9, 0.28, 0.12, 0, 0.78, 2.82, rim); box(0.3, 0.14, 0.05, 0.7, 0.98, 2.81, head); box(0.3, 0.14, 0.05, -0.7, 0.98, 2.81, head); box(0.12, 0.35, 0.05, 0.9, 1.0, -2.77, tail); box(0.12, 0.35, 0.05, -0.9, 1.0, -2.77, tail);
-  } else { // semi: conventional tractor with long hood and sleeper, 53 ft trailer
-    side([[4.0, 0.7], [7.2, 0.7], [7.25, 1.65], [6.9, 1.9], [5.6, 2.0], [5.4, 2.0], [5.4, 2.9], [4.0, 3.1]], 2.4, paint);
-    side([[5.38, 2.0], [5.0, 2.75], [4.6, 2.75], [4.6, 2.0]], 2.3, glass);
-    box(2.45, 0.6, 0.12, 0, 1.15, 7.26, rim); box(0.25, 2.4, 0.25, 1.05, 2.4, 4.3, rim); box(0.25, 2.4, 0.25, -1.05, 2.4, 4.3, rim);   // grille and exhaust stacks
-    box(2.55, 2.8, 15.9, 0, 2.55, -4.0, new THREE.MeshStandardMaterial({ color: LIN('#eceae4'), roughness: 0.55, metalness: 0.2 }));   // trailer
-    box(2.4, 0.25, 15.6, 0, 1.05, -4.0, dark);
-    [6.4, 4.2, 3.0].forEach(zz => { wheel(zz, 0.95, 0.5, 0.45); wheel(zz, -0.95, 0.5, 0.45); });
-    [-10.0, -11.3].forEach(zz => { wheel(zz, 0.95, 0.5, 0.45); wheel(zz, -0.95, 0.5, 0.45); });
-    box(0.3, 0.16, 0.05, 0.9, 1.45, 7.27, head); box(0.3, 0.16, 0.05, -0.9, 1.45, 7.27, head); box(2.3, 0.12, 0.05, 0, 1.2, -11.97, tail);
+    const hw = 1.0, zf = 1.95, zr = -1.85, rw = 0.42;
+    prof(sh => { sh.moveTo(-2.92, 0.46); arch(sh, zr, 0.46, 0.52); arch(sh, zf, 0.46, 0.52); sh.lineTo(2.90, 0.46);
+      sh.lineTo(2.98, 0.90); sh.quadraticCurveTo(2.96, 1.16, 2.70, 1.18); sh.lineTo(1.30, 1.24); sh.lineTo(-2.95, 1.24); sh.lineTo(-2.95, 0.46); }, 2 * hw - 0.1, paint, 0.05);
+    prof(poly([[1.32, 1.22], [0.62, 1.92], [-0.70, 1.95], [-0.72, 1.22]]), 1.70, paint, 0.035);
+    prof(poly([[1.12, 1.32], [0.58, 1.86], [0.0, 1.87], [0.0, 1.32]]), 1.80, glass, 0);
+    prof(poly([[-0.10, 1.32], [-0.10, 1.87], [-0.62, 1.88], [-0.62, 1.32]]), 1.80, glass, 0);
+    pane(1.30, 1.26, 0.66, 1.90, 1.55, 0.04); box(1.40, 0.42, 0.02, 0, 1.58, -0.77, glass);
+    box(2 * hw - 0.25, 0.06, 2.05, 0, 1.25, -1.85, dark);                                     // bed floor
+    for (const s of [-1, 1]) { box(0.10, 0.36, 2.15, s * (hw - 0.03), 1.42, -1.85, paint); box(0.12, 0.04, 2.15, s * (hw - 0.03), 1.61, -1.85, plastic); }
+    box(2 * hw - 0.05, 0.36, 0.10, 0, 1.42, -2.95, paint); box(2 * hw - 0.05, 0.36, 0.08, 0, 1.42, -0.80, paint);
+    for (const s of [-1, 1]) { wheel(zf, s * (hw - 0.1), rw, 0.28); wheel(zr, s * (hw - 0.1), rw, 0.28);
+      box(0.12, 0.20, 0.22, s * 1.02, 1.45, 1.05, plastic);
+      box(0.012, 0.55, 0.012, s * (hw + 0.005), 0.90, 0.05, dark).castShadow = false;
+      box(0.10, 0.05, 1.8, s * 1.04, 0.42, 0.05, plastic);                                     // running board
+      box(0.34, 0.16, 0.05, s * 0.66, 1.00, 2.99, head); box(0.10, 0.36, 0.05, s * 0.93, 1.08, -2.98, tail); }
+    box(1.10, 0.36, 0.06, 0, 0.92, 2.99, chrome); box(1.98, 0.20, 0.16, 0, 0.56, 2.96, chrome); box(1.98, 0.16, 0.16, 0, 0.52, -2.98, chrome);
+    box(0.32, 0.16, 0.02, 0, 0.82, -3.00, plate);
+  } else { // semi: conventional long-hood tractor with sleeper + 53 ft dry-van trailer
+    const tc = 0, tw = 2.5;
+    box(0.9, 0.22, 7.2, 0, 0.95, 4.6, dark);                                                   // frame rails
+    prof(sh => { sh.moveTo(6.15, 0.95); sh.lineTo(8.05, 0.95); sh.lineTo(8.10, 1.55); sh.quadraticCurveTo(8.05, 2.05, 7.6, 2.12); sh.lineTo(6.15, 2.25); }, 2.0, paint, 0.08);   // hood
+    prof(poly([[6.20, 0.95], [6.20, 2.25], [5.92, 3.05], [5.05, 3.12], [5.05, 0.95]]), 2.30, paint, 0.06);                     // day cab
+    prof(poly([[5.05, 1.00], [5.05, 3.12], [4.95, 3.55], [3.80, 3.55], [3.80, 1.00]]), 2.40, paint, 0.06);                      // sleeper with roof fairing
+    prof(poly([[6.05, 2.35], [5.85, 2.95], [5.35, 2.98], [5.35, 2.35]]), 2.46, glass, 0);
+    pane(6.24, 2.30, 5.96, 3.02, 2.05, 0.07);
+    box(1.36, 0.95, 0.06, 0, 1.55, 8.13, chrome); for (let i = 0; i < 6; i++) box(1.26, 0.03, 0.08, 0, 1.15 + i * 0.15, 8.15, dark).castShadow = false;
+    box(2.45, 0.35, 0.25, 0, 0.82, 8.10, chrome);
+    for (const s of [-1, 1]) {
+      box(0.30, 0.14, 0.06, s * 0.85, 1.60, 8.11, head); box(0.08, 0.06, 0.06, s * 1.0, 2.15, 7.6, amber);
+      cylZ(0.30, 1.3, s * 1.05, 0.95, 4.55, chrome, 20);                                       // fuel tanks
+      cylZ(0.11, 0.01, s * 1.05, 0.95, 4.55, chrome);
+      const st = add(new THREE.CylinderGeometry(0.11, 0.11, 2.9, 14), chrome, s * 1.18, 2.35, 3.70);   // exhaust stacks
+      box(0.08, 0.55, 0.22, s * 1.30, 2.55, 6.05, dark); box(0.04, 0.06, 0.50, s * 1.25, 2.55, 6.25, dark);   // mirrors
+      box(0.30, 0.05, 0.4, s * 1.12, 0.62, 5.6, plastic); box(0.30, 0.05, 0.4, s * 1.12, 0.32, 5.6, plastic);  // steps
+      box(0.05, 0.70, 0.60, s * 1.12, 1.25, 7.4, dark);                                         // front fender skirt
+      wheel(7.35, s * 1.05, 0.52, 0.32); wheel(3.20, s * 1.12, 0.52, 0.28, true); wheel(1.85, s * 1.12, 0.52, 0.28, true); }
+    box(1.6, 0.12, 1.4, 0, 1.12, 2.55, dark);                                                   // fifth wheel
+    // trailer: 16.2 m, kingpin over the fifth wheel, front wall 0.7 m behind the sleeper
+    const zt1 = 3.10, zt0 = zt1 - 16.2, tl = zt1 - zt0, zc = (zt0 + zt1) / 2, yb = 1.22, th = 2.75;
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128; const cx = cv.getContext('2d');
+    cx.fillStyle = '#efeee9'; cx.fillRect(0, 0, 1024, 128); cx.fillStyle = '#d6d4cd';
+    for (let i = 0; i < 1024; i += 16) cx.fillRect(i, 0, 3, 128);
+    cx.fillStyle = '#bdbab2'; cx.fillRect(0, 0, 1024, 6); cx.fillRect(0, 120, 1024, 8);
+    const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
+    const van = std('#ffffff', 0.55, 0.15, { map: tex }), vanEnd = std('#e4e2dc', 0.55, 0.2);
+    box(tw - 0.02, th, tl, 0, yb + th / 2, zc, [vanEnd, vanEnd, vanEnd, vanEnd, vanEnd, vanEnd].map((m, i) => i < 2 ? van : m));
+    const front = box(tw + 0.02, th + 0.02, 0.06, 0, yb + th / 2, zt1 + 0.03, std('#d9d6cf', 0.6, 0.25));   // front wall
+    for (const s of [-1, 1]) { box(0.08, th + 0.04, 0.08, s * (tw / 2), yb + th / 2, zt1, std('#b9b6ae', 0.5, 0.4)); box(0.08, th + 0.04, 0.08, s * (tw / 2), yb + th / 2, zt0, std('#b9b6ae', 0.5, 0.4)); }
+    box(tw + 0.04, 0.10, tl, 0, yb, zc, std('#9e9b93', 0.5, 0.4)); box(tw + 0.04, 0.08, tl, 0, yb + th, zc, std('#b9b6ae', 0.5, 0.4));
+    box(0.01, th - 0.2, 0.02, 0, yb + th / 2, zt0 - 0.012, dark).castShadow = false;           // rear door split
+    for (const s of [-1, 1]) { for (const yy of [0.6, 1.4, 2.2]) box(0.05, 0.05, 0.04, s * 0.62, yb + yy, zt0 - 0.03, chrome);
+      box(0.22, 0.10, 0.04, s * 1.05, yb + 0.25, zt0 - 0.03, tail); box(0.06, 0.06, 0.03, s * (tw / 2 + 0.01), yb + 0.2, zt1 - 0.4, amber); }
+    box(tw - 0.2, 0.12, 0.10, 0, 0.62, zt0 + 0.15, std('#a8211c', 0.5, 0.3));                  // under-ride guard
+    for (const s of [-1, 1]) { box(0.10, 0.62, 0.10, s * 1.0, 0.31 + 0.62, zt0 + 0.15, dark);
+      box(0.03, 0.62, 7.0, s * (tw / 2 - 0.08), 0.85, zt0 + 8.2, std('#4a4c4e', 0.6, 0.2));   // side skirt
+      box(0.12, 0.90, 0.12, s * 0.9, 0.70, zt1 - 3.2, dark); box(0.30, 0.06, 0.30, s * 0.9, 0.25, zt1 - 3.2, dark);   // landing gear
+      wheel(zt0 + 2.4, s * 1.12, 0.52, 0.28, true); wheel(zt0 + 1.15, s * 1.12, 0.52, 0.28, true); }
+    box(1.2, 0.3, 2.6, 0, 0.85, zt0 + 1.8, dark);                                               // trailer bogie frame
   }
   return g; }
+
 
 function init3d() {
   if (!window.THREE) { $('note3d').textContent = 'The 3D library could not be loaded in this browser.'; return; }
@@ -1825,7 +1891,7 @@ function buildBridge(G3) { // deck, abutments, embankments and neighbouring bent
     add(new THREE.BoxGeometry(0.12, 0.02, L, 1, 1, 88).translate(s * 0.13, 0.01, L / 2), M.yellow, ytop + dd + 0.01); }
   add(new THREE.BoxGeometry(2 * hw - 1.0, 0.03, L, 1, 1, 88).translate(0, 0.0, L / 2), M.asph, ytop + dd);
   // vehicles on the deck, away from the deformed span
-  [['sedan', -1.9, -34, '#1f4e8c', 0], ['pickup', 1.9, 30, '#c9c6bf', Math.PI], ['semi', -1.9, 26, '#b02a22', 0], ['sedan', 1.9, -28, '#2b2f33', Math.PI]].forEach(([k, x, z, cc, ry]) => { const v = makeVehicle(k, cc); v.position.set(x, ytop + dd + 0.03, z); v.rotation.y = ry; site.add(v); });
+  [['sedan', -1.8, -37, '#1f4e8c', 0], ['semi', -1.8, 30, '#a3221c', 0], ['pickup', 1.8, 34, '#8a1c1c', Math.PI], ['sedan', 1.8, -31, '#c7cacd', Math.PI], ['pickup', -1.8, -26.5, '#2b3a4a', 0], ['sedan', 1.8, 26.5, '#2b2f33', Math.PI]].forEach(([k, x, z, cc, ry]) => { const v = makeVehicle(k, cc); v.position.set(x, ytop + dd + 0.03, z); v.rotation.y = ry; site.add(v); });
   // neighbouring bents (undeformed), same type as the main bent
   const colx = G3.colx || [0], capw = G3.cap || G3.Bf || G3.Dc + 1.2;
   for (const z of [-SITE.span, SITE.span]) {
