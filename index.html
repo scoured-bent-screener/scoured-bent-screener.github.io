@@ -7,47 +7,49 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Seismic screening of scour-critical pile-supported bridge bents: damage-migration depth, damage probabilities, 3D view and the US inventory.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@500;600;700&display=swap">
 <style>
-/* Layout: a navy title band, then working panels (assess, batch, 3D, inventory) in a two-column grid that stacks on phones.
-   Type: IBM Plex Sans for text, IBM Plex Mono for inputs and values. Palette: cool slate neutrals, slate-teal accent;
+/* Layout: guide-sign title band, sticky numbered section bar, then the working sections (assess, batch, 3D, use, inventory) stacked on ruled pages. */
+/* Identity: US highway guide sign. Sign-green title band with a white inset rule, amber route markers,
+   warm field-book paper, flat ruled panels, condensed DIN-style headings (Bahnschrift on Windows).
    orange = piles, blue = column (the two data series), violet = design PGA / measured scour. */
 :root {
-  --bg: #f3f5f8;          /* page: cool grey */
-  --panel: #ffffff;
-  --ink: #18212d;
-  --muted: #5a6575;
-  --faint: #8a94a3;
-  --line: #dbe0e7;
-  --head: #13233a;        /* title band: deep navy */
-  --head-ink: #f4f7fb;
-  --sign: #0f5d66;        /* accent: slate teal (controls, migration zone) */
+  --bg: #f4f1e8;          /* page: field-book paper */
+  --panel: #fffdf7;
+  --ink: #1c1d18;
+  --muted: #5c5d52;
+  --faint: #8d8d80;
+  --line: #d9d3c2;
+  --head: #0f5b3a;        /* title band: guide-sign green */
+  --head-ink: #ffffff;
+  --sign: #0f6b43;        /* controls */
   --sign-ink: #ffffff;
-  --accent-soft: #e4f0f1;
-  --hazard: #6d4bb3;      /* design PGA / measured scour: violet, distinct from both series */
-  --pile: #c2410c;        /* piles series */
-  --col: #2563a6;         /* column series */
+  --accent-soft: #e2efe6;
+  --amber: #e0a100;       /* route markers, section numbers */
+  --hazard: #6d4bb3;
+  --pile: #c2410c;
+  --col: #2563a6;
   --ok: #1e7a46; --warn: #a15c07; --bad: #b42318;
-  --chip-ok: #e6f4ec; --chip-warn: #fdf1dc; --chip-bad: #fbe7e5;
-  --grid: #e8ecf1;
+  --chip-ok: #e6f2e9; --chip-warn: #fbefd6; --chip-bad: #f9e5e2;
+  --grid: #e9e4d6;
   --soil: #d4b483; --water: #93c1e0;
-  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
-  --f-display: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
-  --f-body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
-  --f-mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+  --shadow: none;
+  --f-display: "Bahnschrift", "DIN Alternate", "DIN 2014", "Roboto Condensed", "Arial Narrow", "Segoe UI", Arial, sans-serif;
+  --f-body: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --f-mono: "Cascadia Mono", Consolas, "SF Mono", Menlo, "Courier New", monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0f141b; --panel: #161d27; --ink: #e5eaf1; --muted: #a1abb9; --faint: #6f7a89; --line: #2a3442;
-  --head: #0b1626; --head-ink: #eef3f9; --sign: #3fb0b8; --sign-ink: #0b1626; --accent-soft: #15333a;
+  --bg: #13150f; --panel: #1a1d16; --ink: #ecebe2; --muted: #aaa99b; --faint: #77776a; --line: #33362b;
+  --head: #0b3f29; --head-ink: #ffffff; --sign: #3fbf7f; --sign-ink: #0b1a12; --accent-soft: #173326; --amber: #f2bd2c;
   --hazard: #b9a2f0; --pile: #f2803d; --col: #6ea8ef;
   --ok: #5cc48a; --warn: #e5a53a; --bad: #f2786d; --chip-ok: #15301f; --chip-warn: #3a2d14; --chip-bad: #3d1f1c;
-  --grid: #222b37; --soil: #8a7146; --water: #3d6f8f; --shadow: none; color-scheme: dark } }
+  --grid: #262a20; --soil: #8a7146; --water: #3d6f8f; --shadow: none; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0f141b; --panel: #161d27; --ink: #e5eaf1; --muted: #a1abb9; --faint: #6f7a89; --line: #2a3442;
-  --head: #0b1626; --head-ink: #eef3f9; --sign: #3fb0b8; --sign-ink: #0b1626; --accent-soft: #15333a;
+  --bg: #13150f; --panel: #1a1d16; --ink: #ecebe2; --muted: #aaa99b; --faint: #77776a; --line: #33362b;
+  --head: #0b3f29; --head-ink: #ffffff; --sign: #3fbf7f; --sign-ink: #0b1a12; --accent-soft: #173326; --amber: #f2bd2c;
   --hazard: #b9a2f0; --pile: #f2803d; --col: #6ea8ef;
   --ok: #5cc48a; --warn: #e5a53a; --bad: #f2786d; --chip-ok: #15301f; --chip-warn: #3a2d14; --chip-bad: #3d1f1c;
-  --grid: #222b37; --soil: #8a7146; --water: #3d6f8f; --shadow: none; color-scheme: dark }
+  --grid: #262a20; --soil: #8a7146; --water: #3d6f8f; --shadow: none; color-scheme: dark }
 * { box-sizing: border-box }
 body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 14.5px; line-height: 1.55; margin: 0; -webkit-font-smoothing: antialiased }
 .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 32px }
@@ -131,6 +133,32 @@ footer p { max-width: 95ch; margin: 4px 0 }
 @media (max-width: 900px) { main.wrap, .assess, .inv { grid-template-columns: minmax(0, 1fr) } .charts { grid-template-columns: minmax(0, 1fr) } }
 @media (max-width: 480px) { .kv { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) } header h1 { font-size: 22px } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+
+/* ---- highway-sign restyle (overrides) ---- */
+header.band { background: var(--head); border-bottom: 0; padding-block: 14px }
+header.band .wrap { border: 2px solid var(--head-ink); border-radius: 12px; padding: 18px 22px 16px; max-width: 1208px; align-items: center }
+header h1 { font-family: var(--f-display); font-weight: 700; font-size: 30px; letter-spacing: .01em }
+header p { font-size: 14px; opacity: .9 }
+.sign-border { font-family: var(--f-display); font-size: 13px; font-weight: 700; letter-spacing: .06em; border: 0; border-radius: 6px; background: var(--amber); color: #1c1d18; opacity: 1; padding: 6px 12px }
+nav.route { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line) }
+nav.route .wrap { display: flex; flex-wrap: wrap; gap: 4px 22px; padding-block: 9px }
+nav.route a { color: var(--ink); text-decoration: none; font-family: var(--f-display); font-size: 14px; font-weight: 600; letter-spacing: .02em; display: inline-flex; align-items: center; gap: 8px }
+nav.route a span { font-size: 11px; font-weight: 700; background: var(--ink); color: var(--panel); border-radius: 3px; padding: 1px 5px }
+nav.route a:hover { color: var(--sign) }
+main.wrap { counter-reset: sec; gap: 0; margin-top: 8px }
+section.panel { background: transparent; border: 0; border-top: 2px solid var(--ink); border-radius: 0; box-shadow: none; padding: 18px 0 30px; scroll-margin-top: 56px }
+section.panel > h2 { counter-increment: sec; font-family: var(--f-display); font-weight: 700; font-size: 22px; letter-spacing: .01em; display: flex; align-items: baseline; gap: 12px }
+section.panel > h2::before { content: counter(sec, decimal-leading-zero); font-family: var(--f-display); font-size: 13px; font-weight: 700; color: #1c1d18; background: var(--amber); border-radius: 4px; padding: 2px 7px; transform: translateY(-3px) }
+.kv > div { border: 0; border-left: 4px solid var(--line); border-top: 0; border-radius: 0; background: var(--panel); padding: 10px 12px }
+.kv .pile { border-left-color: var(--pile) } .kv .col { border-left-color: var(--col) } .kv .lcr { border-left-color: var(--sign) } .kv .trig { border-left-color: var(--hazard) }
+.kv .v { font-family: var(--f-display); font-weight: 700; font-size: 26px }
+.action { border-radius: 0; background: var(--accent-soft); border-left-width: 4px }
+.chip, .badge { border-radius: 2px; font-family: var(--f-display); letter-spacing: .03em }
+select, button, input[type=number], input[type=text], textarea, .seg { border-radius: 3px }
+button.primary { font-family: var(--f-display); font-weight: 700; letter-spacing: .03em }
+#view3d, #map { border-radius: 2px }
+.assess .ctrl { background: var(--panel); border: 1px solid var(--line); padding: 16px }
+footer { border-top: 2px solid var(--ink) }
 </style>
 
 </head>
@@ -138,13 +166,16 @@ footer p { max-width: 95ch; margin: 4px 0 }
 <header class="band"><div class="wrap">
   <div>
     <h1>Scoured Bent Screener</h1>
-    <p>Seismic screening of scour-critical bridge bents on pile groups in sand: where first damage occurs, its probability at your design ground motion, and the bridges in the US inventory that need it.</p>
+    <p>Seismic screening of scour-critical bridge bents: where first damage occurs, how often it is hidden below the riverbed, and which bridges of the US inventory need attention.</p>
   </div>
-  <span class="sign-border">Research tool · Caltrans-type bent</span>
+  <span class="sign-border">NBI 2025 · Item 113</span>
 </div></header>
+<nav class="route" aria-label="Sections"><div class="wrap">
+  <a href="#s-assess"><span>01</span>Assess a bent</a><a href="#s-batch"><span>02</span>Screen a list</a><a href="#s-3d"><span>03</span>3D view</a><a href="#s-how"><span>04</span>Use the results</a><a href="#s-inv"><span>05</span>US inventory</a>
+</div></nav>
 
 <main class="wrap">
-<section class="panel wide" aria-labelledby="h-assess">
+<section class="panel wide" id="s-assess" aria-labelledby="h-assess">
   <h2 id="h-assess">Assess a bent</h2>
   <p class="sub">Bridge bents over water with general (uniform) scour: choose the bent type and soil, then set the measured scour depth and the site hazard. Probabilities are for reaching serviceability (first repairable damage) in the column or in the foundation, at the rock-outcrop PGA of the site. The reference prototype is a single column on a 4 × 4 pile group in sand.</p>
   <div class="assess">
@@ -198,7 +229,7 @@ footer p { max-width: 95ch; margin: 4px 0 }
   </div>
 </section>
 
-<section class="panel wide" aria-labelledby="h-batch">
+<section class="panel wide" id="s-batch" aria-labelledby="h-batch">
   <h2 id="h-batch">Screen a list of bridges</h2>
   <p class="sub">Paste or load a CSV with one bridge per line. Required columns: <code>id</code>, <code>scour_m</code>, <code>pga_g</code>. Optional: <code>bent</code> (SCPG, PEB, MCPC or MCSF), <code>soil</code> (sand, clay or liq), <code>phi</code>, <code>su_kpa</code>, <code>n160</code>, <code>pile_d_m</code>, <code>footing_b_m</code>, <code>pm</code>, <code>sand</code> (NC or OC); missing values take each type’s reference. The example rows are illustrative, not real bridges.</p>
   <div class="batch">
@@ -218,7 +249,7 @@ Example F,1.5,0.80,MCSF,sand,36,,,,7.0,,NC</textarea>
   </div>
 </section>
 
-<section class="panel wide" aria-labelledby="h-3d">
+<section class="panel wide" id="s-3d" aria-labelledby="h-3d">
   <h2 id="h-3d">3D view of the bent at its river site</h2>
   <p class="sub">The selected bent type at a river crossing, with the bent deformed as when its first element reaches serviceability in a pushover, for the bent type, soil and scour depth set above. A cutaway in front of the bent shows the piles and soil below the riverbed. Contour bands show displacement or bending. Drag to rotate, scroll or pinch to zoom.</p>
   <div class="row ctl3d">
@@ -236,7 +267,7 @@ Example F,1.5,0.80,MCSF,sand,36,,,,7.0,,NC</textarea>
   <p class="sub" id="note3d" style="margin-top:6px"></p>
 </section>
 
-<section class="panel wide" aria-labelledby="h-how">
+<section class="panel wide" id="s-how" aria-labelledby="h-how">
   <h2 id="h-how">How to use the results</h2>
   <p class="sub">For bridge owners, inspectors and designers of scour countermeasures and retrofits.</p>
   <ol class="steps">
@@ -249,10 +280,10 @@ Example F,1.5,0.80,MCSF,sand,36,,,,7.0,,NC</textarea>
   <h3 style="font-family:var(--f-display);font-size:17px;margin:14px 0 2px">How the numbers are made</h3>
   <p>The prototype is a Caltrans-type bent: a 1.83 m column, 7.3 m tall, on a 4 × 4 group of 0.61 m drilled piles in sand over rock at 30 m. It was analyzed with a fiber-section model on nonlinear p-y springs, driven by depth-varying soil motions from one-dimensional site response, for 11 recorded California ground motions at eight intensities and seven scour depths, with both states of the sand after scour. Three further bent types (pile-extension bent, multi-column bents on pile caps and on spread footings) and three ground conditions (sand, clay, liquefiable sand) were analyzed with the same pipeline — about 4,100 further nonlinear analyses — and each combination of bent type and soil uses its own fitted surrogate.</p>
   <p>A Gaussian-process surrogate trained on these analyses and on a Latin-hypercube parametric set gives the demand at your inputs for each of the 11 records. The tool then finds, record by record, the PGA at which the piles and the column reach serviceability, exactly as in the paper. The damage-migration depth is the scour depth at which the piles reach serviceability before the column.</p>
-  <p><b>Limits.</b> Sand only, no liquefaction; general scour only; transverse direction; one column size. Values outside the sliders are not supported. This is a screening tool and does not replace a site-specific assessment.</p>
+  <p><b>Limits.</b> General (uniform) scour only; transverse direction; one set of member sizes per bent type; liquefaction by a simplified total-stress approach. Values outside the sliders are not supported. This is a screening tool and does not replace a site-specific assessment.</p>
 </section>
 
-<section class="panel wide" aria-labelledby="h-inv">
+<section class="panel wide" id="s-inv" aria-labelledby="h-inv">
   <h2 id="h-inv">Scour-critical bridges in the United States</h2>
   <p class="sub" id="invSub"></p>
   <div class="inv">
@@ -1613,9 +1644,9 @@ function speckle(base, cols, n, rmax, alpha = 0.25) {
       const r = Math.random() * rmax; g.beginPath(); g.ellipse(Math.random() * s, Math.random() * s, r, r * (0.4 + Math.random()), Math.random() * 3, 0, 7); g.fill(); }
     g.globalAlpha = 1; }; }
 function textSprite(txt, w = 7, onTop = true) {
-  const c = document.createElement('canvas'); const g0 = c.getContext('2d'); g0.font = '600 44px "IBM Plex Sans", Arial, sans-serif';
+  const c = document.createElement('canvas'); const g0 = c.getContext('2d'); g0.font = '600 44px Bahnschrift, "Roboto Condensed", "Arial Narrow", Arial, sans-serif';
   const W = Math.max(512, Math.ceil((g0.measureText(txt).width + 60) / 64) * 64); c.width = W; c.height = 112; const g = c.getContext('2d');
-  g.font = '600 44px "IBM Plex Sans", Arial, sans-serif'; const tw = g.measureText(txt).width + 44;
+  g.font = '600 44px Bahnschrift, "Roboto Condensed", "Arial Narrow", Arial, sans-serif'; const tw = g.measureText(txt).width + 44;
   g.fillStyle = 'rgba(15,25,40,.72)'; g.beginPath(); g.roundRect ? g.roundRect((W - tw) / 2, 18, tw, 76, 14) : g.rect((W - tw) / 2, 18, tw, 76); g.fill();
   g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, W / 2, 57);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
